@@ -1,4 +1,4 @@
-import { listArticles } from './_lib/blog-api.js';
+import { listAllArticles } from './_lib/blog-api.js';
 
 const STATIC_POSTS = [
   {
@@ -33,7 +33,7 @@ export async function onRequest(context) {
   try {
     let dbArticles = [];
     try {
-      dbArticles = await listArticles(context.env, 100, 0);
+      dbArticles = await listAllArticles(context.env);
     } catch (e) {
       console.error('Failed to list articles for rss:', e);
     }

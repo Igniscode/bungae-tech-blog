@@ -49,11 +49,40 @@ export async function getArticle(env, slug) {
   if (!response.ok || !Array.isArray(data)) throw new ApiError(503, 'database_unavailable');
   return data.length ? fromRow(data[0]) : null;
 }
-export async function listArticles(env, limit, offset) {
-  const params = new URLSearchParams({ select: '*', published_at: `lte.${new Date().toISOString()}`, order: 'published_at.desc,slug.asc', limit: String(limit), offset: String(offset) });
+export async function listArticles(env, limit, offset, publishedBefore = new Date().toISOString()) {
+  const params = new URLSearchParams({ select: '*', published_at: `lte.${publishedBefore}`, order: 'published_at.desc,slug.asc', limit: String(limit), offset: String(offset) });
   const { response, data } = await query(env, params);
   if (!response.ok || !Array.isArray(data)) throw new ApiError(503, 'database_unavailable');
   return data.map(fromRow);
+}
+
+const DEFAULT_PAGE_SIZE = 100;
+const MAX_ARTICLES_TOTAL = 10000;
+
+/**
+ * Fetch all published DB articles across pages within a bounded safety limit.
+ */
+export async function listAllArticles(env, { pageSize = DEFAULT_PAGE_SIZE, maxArticles = MAX_ARTICLES_TOTAL } = {}) {
+  const safePageSize = Math.max(1, Math.min(100, Math.floor(pageSize)));
+  const safeMax = Math.max(1, Math.min(MAX_ARTICLES_TOTAL, Math.floor(maxArticles)));
+  const publishedBefore = new Date().toISOString();
+  const seen = new Set();
+  const articles = [];
+
+  for (let offset = 0; offset < safeMax && articles.length < safeMax; ) {
+    const batchLimit = Math.min(safePageSize, safeMax - articles.length);
+    const page = await listArticles(env, batchLimit, offset, publishedBefore);
+    for (const article of page) {
+      if (!seen.has(article.slug)) {
+        seen.add(article.slug);
+        articles.push(article);
+      }
+    }
+    if (page.length < batchLimit) break;
+    offset += page.length;
+  }
+
+  return articles;
 }
 export async function insertArticle(env, article) {
   const params = new URLSearchParams();

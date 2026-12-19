@@ -1,4 +1,4 @@
-import { listArticles } from './_lib/blog-api.js';
+import { listAllArticles } from './_lib/blog-api.js';
 
 const STATIC_URLS = [
   { loc: 'https://home.bungae.site/', lastmod: '2026-09-08' },
@@ -16,7 +16,7 @@ export async function onRequest(context) {
   try {
     let dbArticles = [];
     try {
-      dbArticles = await listArticles(context.env, 100, 0);
+      dbArticles = await listAllArticles(context.env);
     } catch (e) {
       console.error('Failed to list articles for sitemap:', e);
     }
